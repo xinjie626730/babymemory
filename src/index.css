@@ -1,0 +1,52 @@
+/* ============================================================
+ * index.css — Tailwind 入口 + 全局基础样式
+ * ============================================================ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 全局:奶油色调 + 无选中文本 */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  background: #fff6ec;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 3D 画布铺满 */
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* 触摸拖动交给 OrbitControls,不引发页面滚动 */
+}
+
+/* 细滚动条美观 */
+*::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #e0c8b6;
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 数字输入右侧箭头在移动端隐藏(更干净) */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
