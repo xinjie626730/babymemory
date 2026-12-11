@@ -1,10 +1,11 @@
 // ============================================================
-// SceneCanvas.tsx — R3F Canvas 根组件(diorama 版)
-// 软阴影 + 移动端降载 + OrbitControls 限位 + 暖色背景/雾
+// SceneCanvas.tsx — R3F Canvas 根组件 (v2 增强版)
+// 后期处理(Bloom+Vignette) + 软阴影 + 移动端降载 + 体积光
 // ============================================================
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, AdaptiveDpr } from '@react-three/drei';
+import { EffectComposer, Bloom, Vignette, ToneMapping } from '@react-three/postprocessing';
 import { BabyRoomScene } from './scene/BabyRoomScene';
 import { useStore } from '../store/useStore';
 
@@ -43,6 +44,23 @@ export default function SceneCanvas() {
         maxDistance={20}
         target={[0, 2.2, -0.6]}
       />
+
+      {/* ===== 后期处理效果 ===== */}
+      {!isMobile && (
+        <EffectComposer>
+          {/* Bloom 发光效果（让亮部发光） */}
+          <Bloom
+            intensity={0.6}
+            luminanceThreshold={0.8}
+            luminanceSmoothing={0.2}
+            mipmapBlur={true}
+          />
+          {/* 色调映射（更电影感） */}
+          <ToneMapping />
+          {/* 暗角效果（聚焦中心） */}
+          <Vignette eskil={false} offset={0.3} darkness={0.7} />
+        </EffectComposer>
+      )}
 
       {/* 移动端自适应降载 */}
       <AdaptiveDpr pixelated />

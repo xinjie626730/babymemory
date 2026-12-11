@@ -1,12 +1,12 @@
 // ============================================================
-// scene/BabyRoomScene.tsx — 3D 婴儿房主场景(diorama 版)
-// 漂浮小岛房间 + 木栅栏摇篮(宝宝) + 奶瓶 + 装饰物
-// 参考作品:hexianWeb/island(漂浮岛 + Float 组件 + 氛围粒子)
+// scene/BabyRoomScene.tsx — 3D 婴儿房主场景 (v2 增强版)
+// 漂浮小岛 + 精美摇篮 + 环境特效(萤火虫+体积光+彩色点光)
 // ============================================================
-import { useRef } from 'react';
+import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
-import type { Group } from 'three';
+import type { Group, Points } from 'three';
+import * as THREE from 'three';
 import { RoomIsland } from './RoomIsland';
 import { Cradle } from './Cradle';
 import { MilkBottle } from './MilkBottle';
@@ -28,32 +28,136 @@ function FloatingIsland({ children }: { children: React.ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
+// ===== 萤火虫粒子系统 =====
+function Fireflies({ count = 40 }: { count?: number }) {
+  const ref = useRef<Points>(null);
+
+  const [positions, colors] = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // 随机分布在房间内
+      positions[i * 3] = (Math.random() - 0.5) * 14;
+      positions[i * 3 + 1] = Math.random() * 6 + 1;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
+      // 暖黄色到绿色的渐变
+      const color = new THREE.Color().setHSL(0.12 + Math.random() * 0.08, 0.9, 0.6);
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    return [positions, colors];
+  }, [count]);
+
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    const positions = ref.current.geometry.attributes.position.array as Float32Array;
+
+    // 萤火虫飘动动画
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      const baseY = positions[idx + 1];
+      positions[idx] += Math.sin(t * 0.5 + i) * 0.003;
+      positions[idx + 1] = baseY + Math.sin(t * 0.8 + i * 0.5) * 0.01;
+      positions[idx + 2] += Math.cos(t * 0.4 + i * 0.7) * 0.003;
+    }
+    ref.current.geometry.attributes.position.needsUpdate = true;
+  });
+
+  return (
+    <points ref={ref}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          count={count}
+          array={positions}
+          itemSize={3}
+        />
+        <bufferAttribute
+          attach="attributes-color"
+          count={count}
+          array={colors}
+          itemSize={3}
+        />
+      </bufferGeometry>
+      <pointsMaterial
+        size={0.15}
+        vertexColors
+        transparent
+        opacity={0.8}
+        sizeAttenuation
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
+  );
+}
+
+// ===== 体积光束（从窗户射入） =====
+function VolumetricLight() {
+  return (
+    <group position={[-6.5, 4, -3.4]}>
+      {/* 光束（半透明的锥体） */}
+      <mesh rotation={[0, Math.PI / 2, -0.3]}>
+        <coneGeometry args={[2.5, 10, 4, 1, true]} />
+        <meshBasicMaterial
+          color="#FFE8C8"
+          transparent
+          opacity={0.08}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* 光束核心（更亮） */}
+      <mesh rotation={[0, Math.PI / 2, -0.3]}>
+        <coneGeometry args={[1.2, 10, 4, 1, true]} />
+        <meshBasicMaterial
+          color="#FFF4E0"
+          transparent
+          opacity={0.12}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
+  );
+}
+
 export function BabyRoomScene(props: { onTapObject: (kind: any) => void }) {
   const tap = (kind: any) => props.onTapObject(kind);
 
   return (
     <group>
-      {/* 灯光:白天高环境光暖调 + 暖主光 + 冷补光 */}
-      <ambientLight intensity={1.1} color="#FFF6E8" />
+      {/* ===== 增强灯光系统 ===== */}
+      <ambientLight intensity={1.2} color="#FFF6E8" />
       <directionalLight
         position={[6, 10, 6]}
-        intensity={1.6}
+        intensity={1.8}
         color="#FFF1DC"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
         shadow-camera-left={-12}
         shadow-camera-right={12}
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
         shadow-bias={-0.0004}
       />
-      <directionalLight position={[-7, 5, -4]} intensity={0.5} color="#CFE6F8" />
-      <pointLight position={[0, 5.5, 3]} intensity={0.4} color="#FFE8C8" distance={16} />
+      <directionalLight position={[-7, 5, -4]} intensity={0.6} color="#CFE6F8" />
+
+      {/* 彩色点光源（营造氛围） */}
+      <pointLight position={[0, 5.5, 3]} intensity={0.5} color="#FFE8C8" distance={16} />
+      <pointLight position={[-4, 3, -2]} intensity={0.6} color="#FFD4A8" distance={10} />
+      <pointLight position={[4, 2, 2]} intensity={0.4} color="#FFC8E8" distance={12} />
+      <pointLight position={[-2, 4, 3]} intensity={0.3} color="#C8E8FF" distance={10} />
 
       <FloatingIsland>
         {/* 房间小岛(地台 + 三面墙 + 地毯) */}
         <RoomIsland />
+
+        {/* 体积光束 */}
+        <VolumetricLight />
 
         {/* 摇篮(含卡通宝宝),房间中心主角 */}
         <Cradle position={[0, 0, -0.9]} rotationY={0.18} />
@@ -94,8 +198,12 @@ export function BabyRoomScene(props: { onTapObject: (kind: any) => void }) {
         <Cloud position={[-3.2, 6.4, -5.6]} scale={1.15} />
         <Cloud position={[3.4, 6.9, -5.2]} scale={0.9} />
 
-        {/* 氛围微尘粒子(柔光漂浮,参考 island 的萤火虫) */}
-        <Sparkles count={26} scale={[11, 6, 10]} position={[0, 3.5, -2]} size={2.2} speed={0.25} color="#FFE9B8" opacity={0.5} />
+        {/* ===== 环境粒子效果 ===== */}
+        {/* 氛围微尘粒子（原有的，更密集） */}
+        <Sparkles count={40} scale={[11, 6, 10]} position={[0, 3.5, -2]} size={2.5} speed={0.3} color="#FFE9B8" opacity={0.6} />
+
+        {/* 萤火虫粒子 */}
+        <Fireflies count={50} />
       </FloatingIsland>
     </group>
   );
